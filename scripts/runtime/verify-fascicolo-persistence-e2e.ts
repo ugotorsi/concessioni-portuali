@@ -4,6 +4,7 @@ import { performance } from "node:perf_hooks";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  createDefaultFascicoloAutomaticAnalysisDependencies,
   createFascicoloAutomaticAnalysisHandler,
   FASCICOLO_V7_KNOWLEDGE_REVISION_CONTRACT,
   type FascicoloAutomaticAnalysisDependencies,
@@ -75,7 +76,23 @@ if (enabledGate) throw new Error(`Paid/provider gate must remain OFF: ${enabledG
 if (process.env.DOCUMENT_WORKER_ACTIVATION_MODE !== "DISABLED") {
   throw new Error("DOCUMENT_WORKER_ACTIVATION_MODE must be DISABLED.");
 }
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is required.");
+const database = new URL(databaseUrl);
+if (
+  database.protocol !== "postgresql:"
+  || database.hostname !== "127.0.0.1"
+  || database.port !== "55432"
+  || database.username !== "noetra_test"
+  || database.pathname !== "/noetra_test_workflow"
+  || process.env.NODE_ENV === "production"
+  || ["preview", "production"].includes(process.env.VERCEL_ENV?.toLowerCase() ?? "")
+) {
+  throw new Error("Refusing to run persistence E2E outside the dedicated local database.");
+}
+if (Buffer.from(process.env.AI_PROVIDER_OUTPUT_RECOVERY_KEY ?? "", "base64").length !== 32) {
+  throw new Error("AI_PROVIDER_OUTPUT_RECOVERY_KEY must contain a dedicated 32-byte test key.");
+}
 
 const prefix = `noetra-e2e-${runId}`;
 const tenantId = `${prefix}-tenant`;
@@ -217,6 +234,12 @@ async function seedIsolatedCorpus(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+const identity = await prisma.$queryRaw<Array<{ database: string; username: string }>>`
+  SELECT current_database() AS database, current_user AS username
+`;
+if (identity[0]?.database !== "noetra_test_workflow" || identity[0]?.username !== "noetra_test") {
+  throw new Error("The server did not identify itself as the disposable persistence database.");
+}
 await measured("setup", seedIsolatedCorpus);
 
 const authority = {
@@ -261,12 +284,23 @@ const analysisService = createFascicoloDocumentAnalysisService({
 let capturedKnowledge: unknown;
 let capturedEvidence: ReadonlyMap<string, KnowledgeEvidenceCandidate> | undefined;
 let capturedReport: BuiltStructuredFascicoloReport | undefined;
+const recoveryDependencies = createDefaultFascicoloAutomaticAnalysisDependencies();
+if (
+  !recoveryDependencies.persistProviderOutputRecovery
+  || !recoveryDependencies.auditProviderOutputRecovery
+  || !recoveryDependencies.deleteProviderOutputRecovery
+) {
+  throw new Error("Controlled provider-output recovery dependencies are unavailable.");
+}
 const dependencies: FascicoloAutomaticAnalysisDependencies = {
   loadAuthority: async () => authority,
   validateControlledV7Preflight: async () => undefined,
   getCurrentRevision: (input) => getCurrentKnowledgeRevision(input, sharedContext),
   findExistingReport: async () => null,
   analyze: (input) => measured("compile", () => analysisService.analyze(input)),
+  persistProviderOutputRecovery: recoveryDependencies.persistProviderOutputRecovery,
+  auditProviderOutputRecovery: recoveryDependencies.auditProviderOutputRecovery,
+  deleteProviderOutputRecovery: recoveryDependencies.deleteProviderOutputRecovery,
   async persistKnowledge(input) {
     capturedKnowledge = input.knowledge;
     capturedEvidence = input.evidenceByBasisRef;

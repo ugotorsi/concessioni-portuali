@@ -58,11 +58,14 @@ disponibile e dedicato (`127.0.0.1:55432`, database `noetra_test_workflow`,
 utente `noetra_test`) e una directory assoluta dedicata chiamata
 `browser-test-storage`. Su un cluster temporaneo vuoto, configurare
 `DATABASE_URL`, `DOCUMENT_STORAGE_ROOT`, `DOCUMENT_STORAGE_BACKEND=local`,
+`NOETRA_DATASET_SCOPE=SYNTHETIC`,
 `AI_REAL_DATA_ENABLED=false`, `ASYNC_PROVIDER_EXECUTION_ENABLED=false` e
 `AUTOMATIC_RESEARCH_EXECUTION_ENABLED=false`, disabilitare il worker documentale
 con `DOCUMENT_WORKER_ACTIVATION_MODE=DISABLED` e impostare
 `NOETRA_GUIDED_E2E=1` e un identificativo nuovo `NOETRA_GUIDED_E2E_RUN_ID`
-(lettere minuscole, cifre e trattini). Applicare lo schema e il seed demo
+(lettere minuscole, cifre e trattini). Impostare anche un `E2E_MFA_SECRET`
+Base32 sintetico di almeno 16 caratteri e mantenerlo identico durante seed e test.
+Applicare lo schema e il seed demo
 locale, impostando `ALLOW_DEMO_SEED=true` solo per il seed sul database
 temporaneo verificato e vuoto; poi eseguire
 `npx tsx tests/e2e/helpers/seed-guided-isolated.ts`.

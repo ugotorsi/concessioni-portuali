@@ -101,6 +101,7 @@ async function main() {
       const procedimento = await prisma.procedimento.create({
         data: {
           id: scenario.id,
+          datasetClass: "DEMO",
           enteId: tenantId,
           concessioneId: scenario.port ? concession.id : null,
           tipologia: "ALTRO",

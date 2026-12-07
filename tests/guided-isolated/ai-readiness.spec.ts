@@ -20,7 +20,7 @@ test("fascicolo AI and service status stay clear and fail-closed", async ({ page
   await expect(page.getByRole("heading", { name: "Aggiorna fascicolo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Interroga AI" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ricerca e aggiornamento giuridico" })).toBeVisible();
-  await expect(page.getByText("AI non operativa", { exact: true })).toBeVisible();
+  await expect(page.getByText("Analisi AI bloccata", { exact: true })).toBeVisible();
   await expect(page.getByText("Il comando generale AI è disattivato.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Aggiorna fascicolo", exact: true })).toHaveCount(0);
 
