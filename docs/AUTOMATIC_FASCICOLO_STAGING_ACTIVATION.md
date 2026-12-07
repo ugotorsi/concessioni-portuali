@@ -193,10 +193,14 @@ Il grant dedicato si registra con
 Mantenere `AUTOMATIC_RESEARCH_EXECUTION_ENABLED=false`. Solo dopo il successo
 dell'analisi e di `npm run runtime:verify-automatic-research-connectors`,
 autorizzare separatamente una sola missione manuale sul medesimo fascicolo,
-con capability, provider, numero di chiamate e budget espliciti. Eseguire la
-missione con un solo worker scoped, quindi verificare acquisizione ufficiale,
-valutazione temporale, revisione professionale e inclusione nel rapporto. Non
-abilitare ancora la ricerca automatica generale.
+con capability, provider, numero di chiamate e budget espliciti. Eseguirla con
+il runner one-shot, che prende un solo mission ID e termina:
+
+`npx tsx scripts/legal-research/execute-trusted-mission.ts --execute --mission-id <MISSION_ID> --staging-origin <ORIGIN_RC> --lease-duration-ms <DURATA_APPROVATA>`
+
+Verificare acquisizione ufficiale, valutazione temporale, revisione
+professionale e inclusione nel rapporto. Non abilitare ancora la ricerca
+automatica generale.
 
 Ogni job di ricerca ha `maxAttempts=1`. Timeout, risposta persa o esito incerto
 non provocano una seconda chiamata o un secondo submit; lo stato diventa
