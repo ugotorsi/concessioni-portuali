@@ -41,6 +41,7 @@ describe("isolated Preview guard", () => {
     it("fails closed when the approved identity is missing or different", () => {
       expect(() => assertProductionDatabaseIdentity({
         VERCEL_ENV: "production",
+        NODE_ENV: "development",
         DATABASE_URL: databaseUrl,
       })).toThrow("PRODUCTION_DATABASE_IDENTITY_REQUIRED");
       expect(() => assertProductionDatabaseIdentity({
@@ -54,6 +55,17 @@ describe("isolated Preview guard", () => {
       expect(() => assertProductionDatabaseIdentity({
         NODE_ENV: "development",
         DATABASE_URL: databaseUrl,
+      })).not.toThrow();
+    });
+
+    it("uses the explicit Vercel target before the production Node runtime mode", () => {
+      expect(() => assertProductionDatabaseIdentity({
+        VERCEL_ENV: "preview",
+        NODE_ENV: "production",
+      })).not.toThrow();
+      expect(() => assertProductionDatabaseIdentity({
+        VERCEL_ENV: "development",
+        NODE_ENV: "production",
       })).not.toThrow();
     });
   });
