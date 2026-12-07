@@ -152,28 +152,51 @@ Il grant dedicato si registra con
 
 ## Canary su un solo fascicolo
 
+### Preflight senza chiamate a pagamento
+
+1. Verificare che web e worker dichiarino lo stesso SHA della release candidate.
+2. Dalla pagina amministrativa `/admin/runtime`, verificare identita database,
+   migrazioni, `AI_CREDENTIAL_VERIFIED`, `R2_BUCKET_REACHABLE`, stato Render e
+   readiness di Moonlit, Simpliciter e Legal Data Hunter. La diagnostica OpenAI
+   usa soltanto `GET /v1/models` e non genera contenuti.
+3. Configurare la stessa `AI_PROVIDER_OUTPUT_RECOVERY_KEY` Base64 di 32 byte nel
+   runtime web e nel worker, senza stamparla o copiarla nei log. Non ruotarla
+   finche esistono artefatti di recovery non finalizzati.
+4. Eseguire `npm run worker:readiness` con provider disabilitati e richiedere
+   database compatibile, budget completi, zero lease scaduti e heartbeat del
+   worker atteso.
+
+### Prima analisi reale: un solo job
+
 1. Creare e identificare un nuovo procedimento sintetico vuoto nello staging.
    Non riusare un procedimento o una missione esistente.
 2. Distribuire il web con `AUTOMATIC_RESEARCH_EXECUTION_ENABLED=false` e senza
    avviare il worker. Verificare release, schema, database e storage.
-3. Configurare nel servizio worker un ID univoco; limitare
-   `ASYNC_WORKER_OPERATION_ALLOWLIST` alle sole operazioni
-   `NEUTRAL_INTAKE_EXTRACTION_V1`, `FASCICOLO.AUTOMATIC_ANALYSIS_V1` e
-   `LEGAL_RESEARCH.EXECUTE_V1`; impostare
-   `ASYNC_WORKER_PROCEDIMENTO_ALLOWLIST` al solo procedimento sintetico.
-4. Limitare ricerca allo stesso tenant e allo stesso procedimento tramite le
-   due allowlist `AUTOMATIC_RESEARCH_*`. Autorizzare soltanto la capability
-   richiesta dal canary. La policy viene verificata prima dell'ammissione e
-   nuovamente prima del claim della missione.
-5. Impostare il massimo per missione senza superare il budget incorporato nella
-   missione. Il codice genera al massimo cinque missioni con massimo sei
-   chiamate ciascuna: tetto complessivo del canary, nel caso peggiore, 30
-   chiamate provider e una chiamata AI per analisi. Imporre inoltre nel progetto
-   AI e negli account provider un hard cap monetario autorizzato: il codice non
-   dispone oggi di un limite espresso in valuta.
-6. Avviare una sola istanza persistente del worker. I filtri sono applicati
-   nella query atomica di claim: job di altri fascicoli restano intatti. La
-   riconciliazione non ammette missioni di altri procedimenti.
+3. Ammettere un solo job `FASCICOLO.AUTOMATIC_ANALYSIS_V1`, annotandone job ID,
+   tenant ID e budget approvato.
+4. Configurare una sola istanza worker con:
+   `ASYNC_WORKER_DEDICATED_MODE=true`,
+   `ASYNC_WORKER_OPERATION_ALLOWLIST=FASCICOLO.AUTOMATIC_ANALYSIS_V1`,
+   `ASYNC_WORKER_PROCEDIMENTO_ALLOWLIST=<procedimento sintetico>`,
+   `ASYNC_WORKER_TARGET_JOB_ID=<job autorizzato>`,
+   `ASYNC_WORKER_TARGET_TENANT_ID=<tenant sintetico>`,
+   `ASYNC_WORKER_CONCURRENCY=1`, `ASYNC_WORKER_MAX_PROCESSED_JOBS=1` e
+   `ASYNC_WORKER_EXIT_ON_IDLE=true`.
+5. Imporre un hard cap monetario autorizzato sia nelle policy NOETRA sia nel
+   progetto OpenAI. Avviare il worker una sola volta e verificarne l'arresto
+   dopo il job o al primo stato idle.
+6. Verificare recovery cifrato, usage, settlement, revisione Knowledge e
+   rapporto persistente. Non riavviare il job in caso di esito provider incerto.
+
+### Prima ricerca reale: una sola missione
+
+Mantenere `AUTOMATIC_RESEARCH_EXECUTION_ENABLED=false`. Solo dopo il successo
+dell'analisi e di `npm run runtime:verify-automatic-research-connectors`,
+autorizzare separatamente una sola missione manuale sul medesimo fascicolo,
+con capability, provider, numero di chiamate e budget espliciti. Eseguire la
+missione con un solo worker scoped, quindi verificare acquisizione ufficiale,
+valutazione temporale, revisione professionale e inclusione nel rapporto. Non
+abilitare ancora la ricerca automatica generale.
 
 Ogni job di ricerca ha `maxAttempts=1`. Timeout, risposta persa o esito incerto
 non provocano una seconda chiamata o un secondo submit; lo stato diventa
