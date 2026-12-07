@@ -78,10 +78,15 @@ describe("POST /api/admin/legal-research/missions", () => {
     getAuthSessionMock.mockResolvedValue({
       user: { id: "admin-1", email: "admin@example.test", role: "ADMIN" },
     });
-    findUserMock.mockResolvedValue({
-      id: "actor-1",
-      attivo: true,
-      tenantMemberships: [{ enteId: "tenant-1", isDefault: true }],
+    findUserMock.mockImplementation(async ({ where }: { where: { id: string } }) => {
+      if (where.id === "admin-1") {
+        return { id: "admin-1", attivo: true, ruolo: "ADMIN" };
+      }
+      return {
+        id: "actor-1",
+        attivo: true,
+        tenantMemberships: [{ enteId: "tenant-1", isDefault: true }],
+      };
     });
     createMissionMock.mockResolvedValue({
       outcome: "CREATED",
@@ -118,8 +123,25 @@ describe("POST /api/admin/legal-research/missions", () => {
     expect(createMissionMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["inactive", { id: "admin-1", attivo: false, ruolo: "ADMIN" }],
+    ["demoted", { id: "admin-1", attivo: true, ruolo: "RESPONSABILE_ADSP" }],
+  ])("rejects a stale session for a currently %s administrator", async (_label, currentAdmin) => {
+    findUserMock.mockResolvedValueOnce(currentAdmin);
+
+    await expect(POST(request({ assignedActorId: "actor-1", mission })))
+      .resolves.toMatchObject({ status: 403 });
+
+    expect(findUserMock).toHaveBeenCalledTimes(1);
+    expect(createMissionMock).not.toHaveBeenCalled();
+  });
+
   it("fails closed for inactive actors or ambiguous tenant assignment", async () => {
     findUserMock.mockResolvedValueOnce({
+      id: "admin-1",
+      attivo: true,
+      ruolo: "ADMIN",
+    }).mockResolvedValueOnce({
       id: "actor-1",
       attivo: false,
       tenantMemberships: [{ enteId: "tenant-1", isDefault: true }],
@@ -128,6 +150,10 @@ describe("POST /api/admin/legal-research/missions", () => {
       .resolves.toMatchObject({ status: 404 });
 
     findUserMock.mockResolvedValueOnce({
+      id: "admin-1",
+      attivo: true,
+      ruolo: "ADMIN",
+    }).mockResolvedValueOnce({
       id: "actor-1",
       attivo: true,
       tenantMemberships: [

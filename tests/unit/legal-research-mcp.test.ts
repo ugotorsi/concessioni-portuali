@@ -709,6 +709,51 @@ describe("Block 3B.13C legal research MCP", () => {
     });
   });
 
+  it("filters list and denies mission tools outside the required fascicolo scope", async () => {
+    const otherMission = {
+      ...mission,
+      missionId: "mission-b",
+      caseReference: { caseId: "case-b", fascicoloReference: "fascicolo-b" },
+    };
+    const otherStoredMission = {
+      ...storedMission,
+      mission: otherMission,
+    };
+    const mockService = service();
+    vi.mocked(mockService.listPending).mockResolvedValueOnce([
+      storedMission,
+      otherStoredMission,
+    ] as never);
+    vi.mocked(mockService.getMission).mockResolvedValueOnce(otherStoredMission as never);
+    const allowedScope = deriveFascicoloContextScope({
+      tenantId: principal.tenantId,
+      caseReference: mission.caseReference,
+    }).scopeId;
+    const server = createResearchMcpServer(principal, {
+      service: mockService,
+      logger: vi.fn(),
+      trustedWorkerMissionId: mission.missionId,
+      requiredFascicoloScopeId: allowedScope,
+    });
+    const client = new Client({ name: "research-mcp-scope-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    const listed = structured(await client.callTool({
+      name: "research_list_pending",
+      arguments: { limit: 20 },
+    }));
+    expect(listed.missions).toHaveLength(1);
+    expect(listed.missions[0]).toMatchObject({ missionId: mission.missionId });
+
+    const fetched = structured(await client.callTool({
+      name: "research_get_mission",
+      arguments: { missionId: otherMission.missionId },
+    }));
+    expect(fetched.error).toBe("MISSION_NOT_VISIBLE");
+  });
+
   it("strictly projects mission egress and ignores client-supplied scope selectors", async () => {
     const mockService = service();
     vi.mocked(mockService.getMission).mockResolvedValue({

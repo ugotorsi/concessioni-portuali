@@ -23,12 +23,13 @@ async function handle(request: Request): Promise<Response> {
         invalidToken: request.headers.has("authorization"),
       });
     }
-    const grant = request.headers.get(RESEARCH_FASCICOLO_ACCESS_GRANT_HEADER);
-    const trustedWorkerMissionId = grant
-      ? verifyResearchFascicoloAccessGrant(grant, principal).originMissionId
-      : undefined;
+    const grant = verifyResearchFascicoloAccessGrant(
+      request.headers.get(RESEARCH_FASCICOLO_ACCESS_GRANT_HEADER),
+      principal,
+    );
     return handleAuthenticatedResearchMcpRequest(request, principal, {
-      ...(trustedWorkerMissionId ? { trustedWorkerMissionId } : {}),
+      trustedWorkerMissionId: grant.originMissionId,
+      requiredFascicoloScopeId: grant.fascicoloScopeId,
     });
   } catch (error) {
     if (error instanceof ResearchFascicoloAccessGrantError) {

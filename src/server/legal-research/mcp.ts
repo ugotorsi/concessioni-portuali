@@ -414,6 +414,7 @@ export type ResearchMcpServerOptions = Readonly<{
   logger?: ResearchMcpLogger;
   onResearchStateChanged?: (scope: ResearchReportRefreshScope) => Promise<unknown>;
   trustedWorkerMissionId?: string;
+  requiredFascicoloScopeId?: string;
 }>;
 
 const defaultService: ResearchMcpService = {
@@ -564,7 +565,12 @@ export function createResearchMcpServer(
     if (options.trustedWorkerMissionId && mission.missionId !== options.trustedWorkerMissionId) {
       throw new ResearchPersistenceError("AUTHORIZATION_REQUIRED");
     }
-    return scopeFor(principal, mission);
+    const scope = scopeFor(principal, mission);
+    if (options.requiredFascicoloScopeId
+      && scope.scopeId !== options.requiredFascicoloScopeId) {
+      throw new ResearchPersistenceError("AUTHORIZATION_REQUIRED");
+    }
+    return scope;
   };
 
   const invoke = async (
@@ -646,8 +652,13 @@ export function createResearchMcpServer(
     ...securityMetadata(),
   }, async ({ limit }) => invoke("research_list_pending", RESEARCH_MCP_READ_PERMISSION, {}, async () => {
     const missions = await service.listPending(actor(principal));
+    const visibleMissions = missions.filter((stored) =>
+      (!options.trustedWorkerMissionId
+        || stored.mission.missionId === options.trustedWorkerMissionId)
+      && (!options.requiredFascicoloScopeId
+        || scopeFor(principal, stored.mission).scopeId === options.requiredFascicoloScopeId));
     return {
-      missions: missions.slice(0, limit).map((stored) => ({
+      missions: visibleMissions.slice(0, limit).map((stored) => ({
         missionId: stored.mission.missionId,
         executionChannel: projectResearchMissionForMcp(stored.mission).executionChannel,
         fascicoloScopeId: scopeFor(principal, stored.mission).scopeId,
@@ -658,7 +669,7 @@ export function createResearchMcpServer(
         caseReference: projectResearchMissionForMcp(stored.mission).caseReference,
       })),
       limit,
-      truncated: missions.length > limit,
+      truncated: visibleMissions.length > limit,
     };
   }));
 
