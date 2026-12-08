@@ -14,6 +14,36 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// OAuth authenticates the actor before MCP initialization. A case-specific grant
+// cannot exist during protocol discovery; reserve it for case-data operations.
+export async function isResearchMcpBootstrapRequest(request: Request): Promise<boolean> {
+  if (request.method !== "POST") return false;
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return false;
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (!Number.isFinite(length) || length > 16_384) return false;
+
+  let message: unknown;
+  try {
+    const body = await request.clone().text();
+    if (body.length > 16_384) return false;
+    message = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  if (!message || typeof message !== "object" || Array.isArray(message)) return false;
+  const { method, params } = message as { method?: unknown; params?: unknown };
+  if (method === "initialize" || method === "notifications/initialized"
+    || method === "ping" || method === "tools/list") return true;
+  if (method !== "tools/call" || !params || typeof params !== "object"
+    || Array.isArray(params)) return false;
+  const call = params as { name?: unknown; arguments?: unknown };
+  return call.name === "research_capabilities"
+    && (call.arguments === undefined
+      || (call.arguments !== null && typeof call.arguments === "object"
+        && !Array.isArray(call.arguments)
+        && Object.keys(call.arguments).length === 0));
+}
+
 async function handle(request: Request): Promise<Response> {
   const config = getResearchMcpAuthConfig();
   try {
@@ -23,10 +53,11 @@ async function handle(request: Request): Promise<Response> {
         invalidToken: request.headers.has("authorization"),
       });
     }
-    const grant = verifyResearchFascicoloAccessGrant(
-      request.headers.get(RESEARCH_FASCICOLO_ACCESS_GRANT_HEADER),
-      principal,
-    );
+    const suppliedGrant = request.headers.get(RESEARCH_FASCICOLO_ACCESS_GRANT_HEADER);
+    if (!suppliedGrant && await isResearchMcpBootstrapRequest(request)) {
+      return handleAuthenticatedResearchMcpRequest(request, principal);
+    }
+    const grant = verifyResearchFascicoloAccessGrant(suppliedGrant, principal);
     return handleAuthenticatedResearchMcpRequest(request, principal, {
       trustedWorkerMissionId: grant.originMissionId,
       requiredFascicoloScopeId: grant.fascicoloScopeId,
