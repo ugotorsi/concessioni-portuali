@@ -129,30 +129,44 @@ export async function completeMission(subjectValue: unknown,tenantValue: unknown
 }
 
 export async function inspectMissionDatabase(): Promise<{
-  configured: boolean;
-  connection: "NOT_CONFIGURED"|"READY"|"UNAVAILABLE";
-  schemaReady: boolean;
+  configured:boolean;
+  connection:"NOT_CONFIGURED"|"READY"|"UNAVAILABLE";
+  schemaReady:boolean;
+  reason:"NO_ENV"|"MALFORMED_URL"|"WRONG_DATABASE"|"WRONG_ROLE"|"WRONG_HOST"|"TLS_DISABLED"|"AUTH_REJECTED"|"DATABASE_MISSING"|"NETWORK_ERROR"|"TLS_ERROR"|"QUERY_ERROR"|"UNKNOWN"|"OK";
 }> {
-  if (!process.env.RC112_DATABASE_URL) return { configured:false, connection:"NOT_CONFIGURED", schemaReady:false };
+  const fail=(reason:"NO_ENV"|"MALFORMED_URL"|"WRONG_DATABASE"|"WRONG_ROLE"|"WRONG_HOST"|"TLS_DISABLED"|"AUTH_REJECTED"|"DATABASE_MISSING"|"NETWORK_ERROR"|"TLS_ERROR"|"QUERY_ERROR"|"UNKNOWN")=>({
+    configured:reason!=="NO_ENV",connection:reason==="NO_ENV"?"NOT_CONFIGURED" as const:"UNAVAILABLE" as const,
+    schemaReady:false,reason,
+  });
   const connection=process.env.RC112_DATABASE_URL;
-  let url: URL;
-  try { url=new URL(connection); }
-  catch { return {configured:true,connection:"UNAVAILABLE",schemaReady:false}; }
-  if (!["postgresql:","postgres:"].includes(url.protocol)
-      || decodeURIComponent(url.pathname)!=="/rc112db"
-      || url.searchParams.get("sslmode")==="disable") {
-    return {configured:true,connection:"UNAVAILABLE",schemaReady:false};
-  }
+  if (!connection) return fail("NO_ENV");
+  let url:URL;
+  try {url=new URL(connection);} catch {return fail("MALFORMED_URL");}
+  if (!["postgresql:","postgres:"].includes(url.protocol)) return fail("MALFORMED_URL");
+  if (decodeURIComponent(url.pathname)!=="/rc112db") return fail("WRONG_DATABASE");
+  if (decodeURIComponent(url.username)!=="rc112_mcp_app") return fail("WRONG_ROLE");
+  if (!url.hostname.endsWith(".neon.tech")) return fail("WRONG_HOST");
+  if (url.searchParams.get("sslmode")==="disable") return fail("TLS_DISABLED");
+  const pool=new Pool({connectionString:connection,max:1,connectionTimeoutMillis:4000,idleTimeoutMillis:1000,ssl:{rejectUnauthorized:true}});
   try {
-    const client = new Pool({ connectionString: connection, max:1, connectionTimeoutMillis:4000, idleTimeoutMillis:1000, ssl:{rejectUnauthorized:true} });
-    try {
-      const result = await client.query<{db:string, mission_table:string|null, events_table:string|null}>(
-        "SELECT current_database() AS db, to_regclass('public.rc112_missions')::text AS mission_table, to_regclass('public.rc112_mission_events')::text AS events_table"
-      );
-      const row=result.rows[0];
-      return {configured:true,connection:row?.db==="rc112db"?"READY":"UNAVAILABLE",schemaReady:!!row?.mission_table && !!row?.events_table};
-    } finally { await client.end(); }
-  } catch {
-    return {configured:true,connection:"UNAVAILABLE",schemaReady:false};
-  }
+    const result=await pool.query<{db:string,mission_table:string|null,events_table:string|null}>(
+      "SELECT current_database() AS db,to_regclass('public.rc112_missions')::text AS mission_table,to_regclass('public.rc112_mission_events')::text AS events_table");
+    const row=result.rows[0];
+    const ok=row?.db==="rc112db";
+    return {configured:true,connection:ok?"READY":"UNAVAILABLE",schemaReady:!!row?.mission_table&&!!row?.events_table,reason:ok?"OK":"WRONG_DATABASE"};
+  } catch(e) {
+    // Whitelist only safe diagnostic categories. Never output the error message,
+    // host, URL, credentials, query, or Neon identifiers.
+    const code=(e as {code?:unknown}).code;
+    if (code==="28P01"||code==="28000") return fail("AUTH_REJECTED");
+    if (code==="3D000") return fail("DATABASE_MISSING");
+    if (code==="ENOTFOUND"||code==="ETIMEDOUT"||code==="ECONNREFUSED"||code==="ENETUNREACH"||code==="EAI_AGAIN") return fail("NETWORK_ERROR");
+    if (typeof code==="string"&&code.startsWith("08")) return fail("NETWORK_ERROR");
+    if (typeof code==="string"&&code.startsWith("28")) return fail("AUTH_REJECTED");
+    if (typeof code==="string"&&code.startsWith("42")) return fail("QUERY_ERROR");
+    const name=(e as {name?:unknown}).name;
+    if (name==="Error"&&typeof (e as {message?:unknown}).message==="string"
+      && /cert|TLS|SSL|self.signed/i.test((e as {message:string}).message)) return fail("TLS_ERROR");
+    return fail("UNKNOWN");
+  } finally {await pool.end().catch(()=>{});}
 }
