@@ -238,7 +238,11 @@ job, enable a gate, or call a provider.
 
 The isolated database proof is fail-closed and uses an in-memory fixture provider,
 never a configured AI provider. Run it only against an explicitly approved,
-non-production database with all worker/provider gates disabled:
+non-production database with all worker/provider gates disabled and a dedicated
+32-byte Base64 `AI_PROVIDER_OUTPUT_RECOVERY_KEY` used only for the test. The
+harness accepts only `127.0.0.1:55432`, database `noetra_test_workflow`, and user
+`noetra_test`, then verifies the database and user identities server-side before
+writing:
 
 ```bash
 PERSISTENCE_E2E_ALLOWED=true npm run test:persistence:e2e -- \

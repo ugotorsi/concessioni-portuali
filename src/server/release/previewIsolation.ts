@@ -23,7 +23,10 @@ export function databaseIdentityFingerprint(databaseUrl: string): string {
 export function assertProductionDatabaseIdentity(
   environment: Record<string, string | undefined>,
 ): void {
-  if (environment.VERCEL_ENV !== "production" && environment.NODE_ENV !== "production") return;
+  const isProduction = environment.VERCEL_ENV === undefined
+    ? environment.NODE_ENV === "production"
+    : environment.VERCEL_ENV === "production";
+  if (!isProduction) return;
   const databaseUrl = environment.DATABASE_URL;
   if (!databaseUrl) throw new Error("PRODUCTION_DATABASE_URL_REQUIRED");
   const expectedFingerprint = environment.NOETRA_PRODUCTION_DATABASE_FINGERPRINT?.trim();

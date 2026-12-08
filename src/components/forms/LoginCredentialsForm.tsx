@@ -16,7 +16,6 @@ export function LoginCredentialsForm({
 }: LoginCredentialsFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
-  const [mfaRequired, setMfaRequired] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,19 +37,17 @@ export function LoginCredentialsForm({
       const result = await signIn("credentials", {
         email,
         password,
-        mfaCode: mfaRequired ? mfaCode : undefined,
+        mfaCode: mfaCode || undefined,
         callbackUrl: callbackUrl ?? "/dashboard",
         redirect: false,
       });
   
       if (result?.error === "MFA_REQUIRED") {
-        setMfaRequired(true);
         setErrorMessage("Inserisci il codice generato dalla tua app Authenticator.");
         return;
       }
   
       if (result?.error === "MFA_INVALID") {
-        setMfaRequired(true);
         setErrorMessage(
           "Codice Authenticator non valido o scaduto. Inserisci il codice corrente e riprova.",
         );
@@ -107,22 +104,21 @@ export function LoginCredentialsForm({
           placeholder="nome@organizzazione.it"
         />
       </label>
-      {mfaRequired ? (
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium text-slate-700">Codice Authenticator</span>
-          <input
-            type="text"
-            name="mfaCode"
-            data-testid="login-mfa-code"
-            required
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
-          />
-        </label>
-      ) : null}
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium text-slate-700">
+          Codice Authenticator <span className="font-normal text-slate-500">(se configurato)</span>
+        </span>
+        <input
+          type="text"
+          name="mfaCode"
+          data-testid="login-mfa-code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+        />
+      </label>
       <label className="grid gap-1 text-sm">
         <span className="font-medium text-slate-700">Password</span>
         <input

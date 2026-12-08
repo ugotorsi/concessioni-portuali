@@ -65,6 +65,10 @@ Nota: impostare `NEXTAUTH_URL` al dominio cloud pubblico della demo, mai `localh
   endpoint di `DATABASE_URL`. Il runtime Production crea il pool Prisma solo se
   le due identita coincidono; `POSTGRES_NEON_PROJECT_ID` e le altre variabili
   dell'integrazione Vercel non sostituiscono questo controllo.
+- Configurare `AI_PROVIDER_OUTPUT_RECOVERY_KEY` come chiave Base64 di 32 byte
+  sia nel runtime Production sia nel worker persistente. Il gate di rilascio
+  rifiuta Production quando la variabile manca; il valore non deve essere
+  ruotato mentre esistono artefatti di recovery cifrati non ancora finalizzati.
 - Se il deployment e gia stato creato ma non promosso, recuperare il suo identificativo esatto e riprendere senza
   crearne un altro con `npm run deploy:production -- --expected-commit <SHA> --resume-deployment <dpl_ID>`.
   Se risulta gia promosso, usare `--verify-only` con lo SHA rilasciato.

@@ -23,12 +23,16 @@ async function handle(request: Request): Promise<Response> {
         invalidToken: request.headers.has("authorization"),
       });
     }
-    const grant = request.headers.get(RESEARCH_FASCICOLO_ACCESS_GRANT_HEADER);
-    const trustedWorkerMissionId = grant
-      ? verifyResearchFascicoloAccessGrant(grant, principal).originMissionId
-      : undefined;
+    const suppliedGrant = request.headers.get(RESEARCH_FASCICOLO_ACCESS_GRANT_HEADER);
+    // ChatGPT is scoped by the signed OAuth actor/tenant and the persisted
+    // mission assignment. Trusted workers additionally send a mission grant.
+    if (!suppliedGrant) {
+      return handleAuthenticatedResearchMcpRequest(request, principal);
+    }
+    const grant = verifyResearchFascicoloAccessGrant(suppliedGrant, principal);
     return handleAuthenticatedResearchMcpRequest(request, principal, {
-      ...(trustedWorkerMissionId ? { trustedWorkerMissionId } : {}),
+      trustedWorkerMissionId: grant.originMissionId,
+      requiredFascicoloScopeId: grant.fascicoloScopeId,
     });
   } catch (error) {
     if (error instanceof ResearchFascicoloAccessGrantError) {

@@ -37,9 +37,16 @@ function json(body: unknown, status: number): Response {
 
 export async function POST(request: Request): Promise<Response> {
   const session = await getAuthSession();
-  const admin = session?.user;
-  if (!admin?.id) return json({ error: "AUTH_REQUIRED" }, 401);
-  if (admin.role !== "ADMIN") return json({ error: "FORBIDDEN" }, 403);
+  const sessionUser = session?.user;
+  if (!sessionUser?.id) return json({ error: "AUTH_REQUIRED" }, 401);
+
+  const admin = await prisma.user.findUnique({
+    where: { id: sessionUser.id },
+    select: { id: true, attivo: true, ruolo: true },
+  });
+  if (!admin?.attivo || admin.ruolo !== "ADMIN") {
+    return json({ error: "FORBIDDEN" }, 403);
+  }
 
   let body: unknown;
   try {

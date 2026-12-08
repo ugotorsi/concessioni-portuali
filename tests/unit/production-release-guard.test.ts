@@ -146,6 +146,7 @@ describe("production release policy", () => {
   });
 
   it("counts only unscoped production variables as present", () => {
+    expect(REQUIRED_PRODUCTION_ENV).toContain("AI_PROVIDER_OUTPUT_RECOVERY_KEY");
     const envs = REQUIRED_PRODUCTION_ENV.map((key) => ({ key, target: ["production"] }));
     expect(missingProductionEnv(envs)).toEqual([]);
     const previewOnly = envs.map((entry) => entry.key === "DATABASE_URL"

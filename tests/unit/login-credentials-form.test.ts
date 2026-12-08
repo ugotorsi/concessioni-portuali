@@ -22,14 +22,12 @@ function findElement(root: ReactNode, type: ReactElement["type"]): ReactElement 
   return null;
 }
 
-async function submitWithError(error: string, mfaRequired: boolean) {
+async function submitWithError(error: string) {
   const setIsSubmitting = vi.fn();
   const setErrorMessage = vi.fn();
-  const setMfaRequired = vi.fn();
   useStateMock
     .mockReturnValueOnce([false, setIsSubmitting])
-    .mockReturnValueOnce([null, setErrorMessage])
-    .mockReturnValueOnce([mfaRequired, setMfaRequired]);
+    .mockReturnValueOnce([null, setErrorMessage]);
   signInMock.mockResolvedValueOnce({ error });
 
   const form = LoginCredentialsForm({ initialErrorMessage: null });
@@ -50,7 +48,7 @@ async function submitWithError(error: string, mfaRequired: boolean) {
     currentTarget: {} as HTMLFormElement,
   });
 
-  return { hasMfaField, setErrorMessage, setMfaRequired };
+  return { hasMfaField, setErrorMessage };
 }
 
 describe("credentials login MFA errors", () => {
@@ -68,36 +66,35 @@ describe("credentials login MFA errors", () => {
     });
   });
 
-  it("shows the OTP field when MFA is required", async () => {
-    const result = await submitWithError("MFA_REQUIRED", false);
+  it("always shows the optional OTP field and explains when MFA is required", async () => {
+    const result = await submitWithError("MFA_REQUIRED");
 
-    expect(result.setMfaRequired).toHaveBeenCalledWith(true);
+    expect(result.hasMfaField).toBe(true);
     expect(result.setErrorMessage).toHaveBeenCalledWith(
       "Inserisci il codice generato dalla tua app Authenticator.",
     );
   });
 
   it("keeps the OTP field visible and shows the specific invalid-code message", async () => {
-    const result = await submitWithError("MFA_INVALID", true);
+    const result = await submitWithError("MFA_INVALID");
 
     expect(result.hasMfaField).toBe(true);
-    expect(result.setMfaRequired).toHaveBeenCalledWith(true);
     expect(result.setErrorMessage).toHaveBeenCalledWith(
       "Codice Authenticator non valido o scaduto. Inserisci il codice corrente e riprova.",
     );
   });
 
   it("shows the generic message for invalid credentials", async () => {
-    const result = await submitWithError("CredentialsSignin", false);
+    const result = await submitWithError("CredentialsSignin");
 
-    expect(result.setMfaRequired).not.toHaveBeenCalled();
+    expect(result.hasMfaField).toBe(true);
     expect(result.setErrorMessage).toHaveBeenCalledWith(
       "Credenziali non valide o account temporaneamente bloccato.",
     );
   });
 
   it("shows the specific rate-limit message", async () => {
-    const result = await submitWithError("MFA_RATE_LIMITED", true);
+    const result = await submitWithError("MFA_RATE_LIMITED");
 
     expect(result.hasMfaField).toBe(true);
     expect(result.setErrorMessage).toHaveBeenCalledWith(
@@ -109,8 +106,7 @@ describe("credentials login MFA errors", () => {
     const setErrorMessage = vi.fn();
     useStateMock
       .mockReturnValueOnce([false, setIsSubmitting])
-      .mockReturnValueOnce([null, setErrorMessage])
-      .mockReturnValueOnce([false, vi.fn()]);
+      .mockReturnValueOnce([null, setErrorMessage]);
     signInMock.mockRejectedValueOnce(new Error("Network unavailable"));
 
     const form = LoginCredentialsForm({ initialErrorMessage: null });
