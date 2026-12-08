@@ -23,8 +23,18 @@ export async function principal(request: Request) {
     // This server is diagnostic-only: verified issuer, audience, signature, expiration
     // and a non-empty OAuth subject suffice. No case/tenant data is accessible.
     if (typeof payload.sub !== "string" || !payload.sub) return null;
-    const tenant = payload["urn:concessioni-portuali:tenant_id"];
-    return { subject: payload.sub, tenant: typeof tenant === "string" && tenant.length > 0 && tenant.length <= 128 ? tenant : null };
+    // WorkOS Connect uses the signed 'org_id' for the organization selected
+    // during OAuth authorization. Some standalone tenants use a JWT template
+    // claim instead. Never infer a tenant from email, caller input, or subject.
+    if (payload.sub_profile === "ai_agent") return null;
+    const customTenant = payload["urn:concessioni-portuali:tenant_id"];
+    const orgId = payload.org_id;
+    const tenant = typeof customTenant === "string" && customTenant.length > 0 && customTenant.length <= 128
+      ? customTenant
+      : typeof orgId === "string" && /^org_[a-zA-Z0-9]+$/.test(orgId) && orgId.length <= 128
+        ? orgId
+        : null;
+    return { subject: payload.sub, tenant, orgClaimPresent: typeof orgId === "string" && !!orgId };
   } catch { return null; }
 }
 export function challenge(request: Request) {
