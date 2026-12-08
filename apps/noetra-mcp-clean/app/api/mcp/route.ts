@@ -59,7 +59,8 @@ export async function POST(request: Request) {
   if (message.method==="tools/call") {
     const args=message.params as {name?:unknown,arguments?:unknown}|undefined;
     if (args?.name==="research_capabilities") {
-      const status={diagnostic:true,isolated:true,researchEnabled:missionStoreEnabled()};
+      const database=await inspectMissionDatabase();
+      const status={diagnostic:true,isolated:true,researchEnabled:missionStoreEnabled(),database};
       return jsonRpc(id,{content:[{type:"text",text:JSON.stringify(status)}],structuredContent:status});
     }
     if (args?.name==="research_diagnostic_db") {
