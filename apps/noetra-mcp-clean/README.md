@@ -1,14 +1,33 @@
-# NOETRA MCP Clean RC112
-Standalone, isolated diagnostic bridge. Never points to RC111, V7 or Production data.
-This is **not** a working research connector and has no database access or mission read/write implementation.
+# NOETRA MCP Clean RC112 — isolated OAuth/MCP diagnostic
 
-Required (new, dedicated WorkOS environment):
-- WORKOS_AUTHKIT_ISSUER (HTTPS issuer)
-- MCP_RESOURCE_URI (exact HTTPS /api/mcp URL)
+**State:** isolated Next.js server deployed; OAuth *not configured*; authenticated MCP *not yet accepted*.
+This is **not** a production research connector. It has no database, user records, missions, write tools, or paid provider calls.
 
-WorkOS authentication must be configured separately with a verified test user and signed JWT claims:
-`urn:concessioni-portuali:actor_id`, `urn:concessioni-portuali:tenant_id`.
-The URL is not usable in ChatGPT until the WorkOS server and app registration are configured.
-No OAuth or MFA bypass. The server refuses requests when unconfigured and returns 401 on absent/invalid JWT when configured.
-Protected metadata: `/.well-known/oauth-protected-resource`.
-Only read-only diagnostic `research_capabilities` exposed; real mission functionality must be implemented and independently audited before migration.
+## Immutable environment identifiers
+- Repository branch: `rebuild/noetra-mcp-clean-20261208`
+- Draft PR: https://github.com/ugotorsi/concessioni-portuali/pull/112
+- Vercel project: `prj_e7SeZSJohOaunuuIpWa8kNIzEHLP` (`noetra-mcp-clean-rc112`)
+- MCP URI: `https://noetra-mcp-clean-rc112-preview.vercel.app/api/mcp`
+- Metadata: `https://noetra-mcp-clean-rc112-preview.vercel.app/.well-known/oauth-protected-resource`
+- Vercel project Deployment Protection is currently active. Do not silently disable it or distribute a bypass secret.
+
+## Create a genuinely independent WorkOS Staging environment
+A WorkOS administrator must create a **new**, RC112-only WorkOS Staging environment, separate from RC111/V7/Production. This requires WorkOS console/API privileges which the current connected assistants do not have.
+1. Enable WorkOS OAuth DCR/CIMD on the new environment, following the tested ChatGPT integration model.
+2. Set the MCP resource indicator to the exact RC112 MCP URI above.
+3. Configure the authorization server to issue JWT bearer access tokens with issuer equal to the new AuthKit HTTPS issuer, audience equal to the exact RC112 MCP URI, and RS256 JWKS keys available at `<issuer>/oauth2/jwks`.
+4. The client must be able to complete a legitimate login and consent. The current diagnostic server **does not** provide its own login, WorkOS External Sign-in URI, or an account database; it cannot complete standalone WorkOS login through itself. Configure the new WorkOS environment with an independent, functioning login method and test identity, or explicitly build that component before ChatGPT registration. Never point to RC111's /api/auth/workos/complete or reuse its password.
+5. Configure project **Preview-only** variable `WORKOS_AUTHKIT_ISSUER` from the new WorkOS issuer. `MCP_RESOURCE_URI` is already set.
+6. Ensure Vercel Deployment Protection permits legitimate OAuth and MCP client access **without disabling OAuth**. Do not publish secret bypass tokens.
+
+## Acceptance checks (do not skip)
+- Metadata GET: HTTP 200, correct `resource` and `authorization_servers`.
+- Unauthenticated MCP POST initialize: HTTP 401 with proper Bearer resource metadata challenge.
+- Authorized MCP initialize: HTTP 200, JSON-RPC success and valid session.
+- Authorized tools/list: HTTP 200, a single read-only `research_capabilities` diagnostic tool.
+- Authorized tools/call for that tool: HTTP 200 and `{diagnostic:true,isolated:true,researchEnabled:false}`.
+- Invalid token / wrong issuer / wrong audience: 401. Wrong Origin: 403.
+- No credentials or JWTs printed, pasted into conversation, browser diagnostics, logs, or CI artifacts.
+- **Only after the above passes** register a new private ChatGPT connector. Connecting/approving it requires user consent. Do not delete RC111 until RC112 is fully usable, then implement the real mission bridge with tenant/actor authorization and independent tests.
+
+No production, V7, existing RC111 identity, R2 bucket, Neon branch, or AI provider was modified by this scaffold.
