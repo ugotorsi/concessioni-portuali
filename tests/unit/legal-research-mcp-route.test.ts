@@ -61,21 +61,18 @@ function request(grant?: string): Request {
 
 describe("POST /api/mcp fascicolo authorization", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     verifyPrincipalMock.mockResolvedValue(principal);
     handleAuthenticatedMock.mockResolvedValue(Response.json({ ok: true }));
   });
 
-  it("rejects an authenticated request without a signed fascicolo grant", async () => {
-    verifyGrantMock.mockImplementationOnce(() => {
-      throw new ResearchFascicoloAccessGrantError("FASCICOLO_BINDING_REQUIRED");
-    });
+  it("uses the OAuth actor and persisted mission assignment for ChatGPT requests", async () => {
+    const authorizedRequest = request();
+    const response = await POST(authorizedRequest);
 
-    const response = await POST(request());
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({ error: "FORBIDDEN" });
-    expect(handleAuthenticatedMock).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(verifyGrantMock).not.toHaveBeenCalled();
+    expect(handleAuthenticatedMock).toHaveBeenCalledWith(authorizedRequest, principal);
   });
 
   it("binds the MCP server to the mission and scope in the verified grant", async () => {
@@ -100,5 +97,17 @@ describe("POST /api/mcp fascicolo authorization", () => {
       trustedWorkerMissionId: "mission-a",
       requiredFascicoloScopeId: "fascicolo-scope:allowed",
     });
+  });
+
+  it("rejects an invalid supplied worker grant instead of falling back to ChatGPT scope", async () => {
+    verifyGrantMock.mockImplementationOnce(() => {
+      throw new ResearchFascicoloAccessGrantError("FASCICOLO_BINDING_INVALID");
+    });
+
+    const response = await POST(request("invalid-grant"));
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: "FORBIDDEN" });
+    expect(handleAuthenticatedMock).not.toHaveBeenCalled();
   });
 });
