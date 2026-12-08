@@ -57,16 +57,17 @@ export async function POST(request: Request) {
       return jsonRpc(id,{content:[{type:"text",text:JSON.stringify(status)}],structuredContent:status});
     }
     if (!missionStoreEnabled()) return rpcError(id,-32601,"Tool not found");
+    if (!user.tenant) return rpcError(id,-32001,"TENANT_CLAIM_REQUIRED");
     const inputs=args?.arguments;
     if (!inputs || typeof inputs!=="object" || Array.isArray(inputs)) return rpcError(id,-32602,"Invalid params");
     const a=inputs as Record<string,unknown>;
     try {
       let result:unknown;
       switch(args?.name) {
-        case "research_list_pending": result=await listPending(user.subject,a.limit??20);break;
-        case "research_get_mission": result=await getMission(user.subject,a.missionId);break;
-        case "research_claim_mission": result=await claimMission(user.subject,a.missionId);break;
-        case "research_complete_mission": result=await completeMission(user.subject,a.missionId,a.claimToken,a.bundle);break;
+        case "research_list_pending": result=await listPending(user.subject,user.tenant,a.limit??20);break;
+        case "research_get_mission": result=await getMission(user.subject,user.tenant,a.missionId);break;
+        case "research_claim_mission": result=await claimMission(user.subject,user.tenant,a.missionId);break;
+        case "research_complete_mission": result=await completeMission(user.subject,user.tenant,a.missionId,a.claimToken,a.bundle);break;
         default: return rpcError(id,-32601,"Tool not found");
       }
       return jsonRpc(id,{content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result});
