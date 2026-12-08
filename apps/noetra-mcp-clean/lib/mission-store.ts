@@ -58,7 +58,7 @@ function token(raw: unknown) {
   if (!/^[0-9a-f]{64}$/.test(t)) throw new MissionError("INVALID_CLAIM");
   return t;
 }
-async function query<T extends Record<string,unknown>>(sql: string, values: readonly unknown[]): Promise<T[]> {
+async function query<T extends object>(sql: string, values: readonly unknown[]): Promise<T[]> {
   try {
     const result = await db().query<T>(sql,[...values]);
     return result.rows;
