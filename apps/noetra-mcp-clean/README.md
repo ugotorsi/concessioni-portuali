@@ -31,3 +31,20 @@ A WorkOS administrator must create a **new**, RC112-only WorkOS Staging environm
 - **Only after the above passes** register a new private ChatGPT connector. Connecting/approving it requires user consent. Do not delete RC111 until RC112 is fully usable, then implement the real mission bridge with tenant/actor authorization and independent tests.
 
 No production, V7, existing RC111 identity, R2 bucket, Neon branch, or AI provider was modified by this scaffold.
+
+## Experimental RC112 mission bridge (not activated)
+
+The current PR additionally contains `lib/mission-schema.sql` and an isolated PostgreSQL adapter for:
+`research_list_pending`, `research_get_mission`, `research_claim_mission`, and `research_complete_mission`.
+Every mission SQL query requires both the signed WorkOS subject and the signed tenant claim; the claim token is stored as a SHA-256 digest and expires. These functions are **not exposed** unless both `RC112_RESEARCH_ENABLED=true` and a dedicated `RC112_DATABASE_URL` (database named `rc112db`) are supplied.
+
+**Current state:** WorkOS OAuth/MCP diagnostic is live. RC112 mission database has **not** been provisioned and the mission bridge is intentionally disabled. Creating a separate Neon project was denied because the available organization is managed by Vercel. Do not copy or reuse RC111, V7 or Production database credentials or missions.
+
+### Security gate before activating mission functions
+
+1. Provision a separate RC112-only PostgreSQL project/role/database with no data imported from RC111.
+2. Apply the reviewed schema and use the smallest possible database privileges. Keep the connection string in Vercel's encrypted Preview environment only.
+3. Test cross-user and cross-tenant denials, expired and wrong claim token, duplicate completion, invalid bundles, database outage, and concurrency.
+4. Provide a separate authenticated **NOETRA-side** mission creation endpoint. The ChatGPT tools must never create or reassign a mission.
+5. Review the evidence contract and integration with NOETRA's actual report pipeline; the current source bundle is a *minimal experimental subset* and is **not** a substitute for RC111's full research evidence format.
+6. Only after tests and review may `RC112_RESEARCH_ENABLED=true` be applied. Do not deploy this experimental mission bridge into Production without an independent security review.
