@@ -1,6 +1,4 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
-const actorClaim = "urn:concessioni-portuali:actor_id";
-const tenantClaim = "urn:concessioni-portuali:tenant_id";
 function configuredUrl(value: string | undefined): URL | null {
   if (!value) return null;
   try {
@@ -22,9 +20,10 @@ export async function principal(request: Request) {
     const { payload } = await jwtVerify(match[1], keys, {
       issuer: cfg.issuer, audience: cfg.resource, algorithms: ["RS256"],
     });
-    const actor = payload[actorClaim], tenant = payload[tenantClaim];
-    if (typeof actor !== "string" || !actor || typeof tenant !== "string" || !tenant || typeof payload.sub !== "string" || !payload.sub) return null;
-    return { actor, tenant };
+    // This server is diagnostic-only: verified issuer, audience, signature, expiration
+    // and a non-empty OAuth subject suffice. No case/tenant data is accessible.
+    if (typeof payload.sub !== "string" || !payload.sub) return null;
+    return { subject: payload.sub };
   } catch { return null; }
 }
 export function challenge(request: Request) {
