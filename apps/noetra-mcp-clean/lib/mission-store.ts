@@ -127,3 +127,32 @@ export async function completeMission(subjectValue: unknown,tenantValue: unknown
   if (!rows.length) throw new MissionError("INVALID_CLAIM");
   return { mission: publicMission(rows[0]), stored: true };
 }
+
+export async function inspectMissionDatabase(): Promise<{
+  configured: boolean;
+  connection: "NOT_CONFIGURED"|"READY"|"UNAVAILABLE";
+  schemaReady: boolean;
+}> {
+  if (!process.env.RC112_DATABASE_URL) return { configured:false, connection:"NOT_CONFIGURED", schemaReady:false };
+  const connection=process.env.RC112_DATABASE_URL;
+  let url: URL;
+  try { url=new URL(connection); }
+  catch { return {configured:true,connection:"UNAVAILABLE",schemaReady:false}; }
+  if (!["postgresql:","postgres:"].includes(url.protocol)
+      || decodeURIComponent(url.pathname)!=="/rc112db"
+      || url.searchParams.get("sslmode")==="disable") {
+    return {configured:true,connection:"UNAVAILABLE",schemaReady:false};
+  }
+  try {
+    const client = new Pool({ connectionString: connection, max:1, connectionTimeoutMillis:4000, idleTimeoutMillis:1000, ssl:{rejectUnauthorized:true} });
+    try {
+      const result = await client.query<{db:string, mission_table:string|null, events_table:string|null}>(
+        "SELECT current_database() AS db, to_regclass('public.rc112_missions')::text AS mission_table, to_regclass('public.rc112_mission_events')::text AS events_table"
+      );
+      const row=result.rows[0];
+      return {configured:true,connection:row?.db==="rc112db"?"READY":"UNAVAILABLE",schemaReady:!!row?.mission_table && !!row?.events_table};
+    } finally { await client.end(); }
+  } catch {
+    return {configured:true,connection:"UNAVAILABLE",schemaReady:false};
+  }
+}
