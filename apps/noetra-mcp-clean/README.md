@@ -1,7 +1,7 @@
 # NOETRA MCP Clean RC112 — isolated OAuth/MCP diagnostic
 
-**State:** isolated Next.js server deployed; OAuth *not configured*; authenticated MCP *not yet accepted*.
-This is **not** a production research connector. It has no database, user records, missions, write tools, or paid provider calls.
+**State:** isolated Next.js server deployed; WorkOS OAuth and the dedicated RC112 database are operational; the mission bridge remains disabled.
+This is **not** a production research connector. It has no paid provider calls, and its mission tools stay unavailable until the security gate below is completed.
 
 ## Immutable environment identifiers
 - Repository branch: `rebuild/noetra-mcp-clean-20261208`
@@ -38,7 +38,9 @@ The current PR additionally contains `lib/mission-schema.sql` and an isolated Po
 `research_list_pending`, `research_get_mission`, `research_claim_mission`, and `research_complete_mission`.
 Every mission SQL query requires both the signed WorkOS subject and the signed tenant claim; the claim token is stored as a SHA-256 digest and expires. These functions are **not exposed** unless both `RC112_RESEARCH_ENABLED=true` and a dedicated `RC112_DATABASE_URL` (database named `rc112db`) are supplied.
 
-**Current state:** WorkOS OAuth/MCP diagnostic is live. RC112 mission database has **not** been provisioned and the mission bridge is intentionally disabled. Creating a separate Neon project was denied because the available organization is managed by Vercel. Do not copy or reuse RC111, V7 or Production database credentials or missions.
+For RC112, `tenant_id` is the validated WorkOS Connect `org_id` selected during OAuth authorization. The server does not accept tenant identifiers from email, domain, caller input, or JWT template fallbacks. A token without `org_id` remains valid only for the read-only diagnostics and cannot access mission tools. Synthetic mission fixtures must be recreated with the validated `org_id` before the MCP mission acceptance test.
+
+**Current state:** WorkOS OAuth/MCP diagnostics and the dedicated RC112 Neon database are live. The mission bridge is intentionally disabled. Do not copy or reuse RC111, V7 or Production database credentials or missions.
 
 ### Security gate before activating mission functions
 

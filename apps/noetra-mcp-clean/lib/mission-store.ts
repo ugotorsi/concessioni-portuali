@@ -42,7 +42,11 @@ function requiredText(value: unknown, max = 256): string {
   return value;
 }
 function activeSubject(value: unknown): string { return requiredText(value, 256); }
-function activeTenant(value: unknown): string { return requiredText(value, 128); }
+function activeTenant(value: unknown): string {
+  const tenant = requiredText(value, 128);
+  if (!/^org_[a-zA-Z0-9]+$/.test(tenant)) throw new MissionError("INVALID_INPUT");
+  return tenant;
+}
 function publicMission(row: MissionRow) {
   return {
     missionId: row.id,

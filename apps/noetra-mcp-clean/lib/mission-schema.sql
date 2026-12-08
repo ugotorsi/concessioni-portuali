@@ -2,7 +2,10 @@
 -- Never apply to RC111, V7 or Production.
 CREATE TABLE IF NOT EXISTS rc112_missions (
   id text PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 128),
-  tenant_id text NOT NULL CHECK (length(tenant_id) BETWEEN 1 AND 128),
+  tenant_id text NOT NULL CHECK (
+    length(tenant_id) BETWEEN 1 AND 128
+    AND tenant_id ~ '^org_[A-Za-z0-9]+$'
+  ),
   assigned_subject text NOT NULL CHECK (length(assigned_subject) BETWEEN 1 AND 256),
   case_id text NOT NULL CHECK (length(case_id) BETWEEN 1 AND 128),
   question text NOT NULL CHECK (length(question) BETWEEN 1 AND 8192),
