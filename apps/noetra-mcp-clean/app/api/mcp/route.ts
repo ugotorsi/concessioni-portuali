@@ -1,5 +1,5 @@
 import { challenge, config, principal } from "../../../lib/auth";
-import { claimMission, completeMission, getMission, listPending, missionStoreEnabled, MissionError } from "../../../lib/mission-store";
+import { claimMission, completeMission, getMission, listPending, missionStoreEnabled, inspectMissionDatabase, MissionError } from "../../../lib/mission-store";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const capabilities = {
@@ -13,6 +13,12 @@ const diagnosticTool = {
   description: "Reports the isolated connector state; no mission data is returned.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false },
+};
+const dbDiagnosticTool = {
+  name: "research_diagnostic_db",
+  description: "Checks connectivity and schema of the independent RC112 database without accessing mission records, returning no credentials.",
+  inputSchema: { type:"object",properties:{},additionalProperties:false },
+  annotations:{readOnlyHint:true,destructiveHint:false},
 };
 const missionTools = [
   { name: "research_list_pending", description: "List pending RC112 missions assigned to the authenticated WorkOS subject.", inputSchema: { type:"object",properties:{limit:{type:"integer",minimum:1,maximum:50}},additionalProperties:false }, annotations:{readOnlyHint:true,destructiveHint:false} },
@@ -49,12 +55,16 @@ export async function POST(request: Request) {
   if (message.jsonrpc!=="2.0" || typeof message.method!=="string") return rpcError(id,-32600,"Invalid request",400);
   if (message.method==="initialize") return jsonRpc(id,capabilities);
   if (message.method==="ping") return jsonRpc(id,{});
-  if (message.method==="tools/list") return jsonRpc(id,{tools:[diagnosticTool,...(missionStoreEnabled()?missionTools:[])]});
+  if (message.method==="tools/list") return jsonRpc(id,{tools:[diagnosticTool,dbDiagnosticTool,...(missionStoreEnabled()?missionTools:[])]});
   if (message.method==="tools/call") {
     const args=message.params as {name?:unknown,arguments?:unknown}|undefined;
     if (args?.name==="research_capabilities") {
       const status={diagnostic:true,isolated:true,researchEnabled:missionStoreEnabled()};
       return jsonRpc(id,{content:[{type:"text",text:JSON.stringify(status)}],structuredContent:status});
+    }
+    if (args?.name==="research_diagnostic_db") {
+      const result=await inspectMissionDatabase();
+      return jsonRpc(id,{content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result});
     }
     if (!missionStoreEnabled()) return rpcError(id,-32601,"Tool not found");
     if (!user.tenant) return rpcError(id,-32001,"TENANT_CLAIM_REQUIRED");
