@@ -37,27 +37,43 @@ async function token(
 }
 
 describe("verifyAccessToken", () => {
-  it("uses the signed WorkOS organization selected during authorization", async () => {
+  it("uses the signed WorkOS organization when no local tenant claim is present", async () => {
     await expect(verifyAccessToken(await token(), config, keys)).resolves.toEqual({
       subject: "user_rc112",
       tenant: "org_RC112",
     });
   });
 
-  it("does not derive a tenant when org_id is absent", async () => {
+  it("uses the signed tenant consent claim produced from server-side memberships", async () => {
     const value = await token({
       org_id: undefined,
-      "urn:concessioni-portuali:tenant_id": "tenant_untrusted_fallback",
+      "urn:concessioni-portuali:tenant_id": "tenant_rc112",
       email: "tenant@example.invalid",
     });
     await expect(verifyAccessToken(value, config, keys)).resolves.toEqual({
       subject: "user_rc112",
-      tenant: null,
+      tenant: "tenant_rc112",
     });
   });
 
-  it("rejects malformed organization identifiers", async () => {
-    await expect(verifyAccessToken(await token({ org_id: "tenant_rc112" }), config, keys))
+  it("prefers the explicit tenant consent over a broader WorkOS organization", async () => {
+    const value = await token({
+      org_id: "org_RC112",
+      "urn:concessioni-portuali:tenant_id": "tenant_selected",
+    });
+    await expect(verifyAccessToken(value, config, keys)).resolves.toEqual({
+      subject: "user_rc112",
+      tenant: "tenant_selected",
+    });
+  });
+
+  it("does not derive a tenant from email or malformed claims", async () => {
+    const value = await token({
+      org_id: "tenant_rc112",
+      "urn:concessioni-portuali:tenant_id": "tenant with spaces",
+      email: "tenant@example.invalid",
+    });
+    await expect(verifyAccessToken(value, config, keys))
       .resolves.toEqual({ subject: "user_rc112", tenant: null });
   });
 

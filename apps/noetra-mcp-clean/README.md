@@ -38,7 +38,7 @@ The current PR additionally contains `lib/mission-schema.sql` and an isolated Po
 `research_list_pending`, `research_get_mission`, `research_claim_mission`, and `research_complete_mission`.
 Every mission SQL query requires both the signed WorkOS subject and the signed tenant claim; the claim token is stored as a SHA-256 digest and expires. These functions are **not exposed** unless both `RC112_RESEARCH_ENABLED=true` and a dedicated `RC112_DATABASE_URL` (database named `rc112db`) are supplied.
 
-For RC112, `tenant_id` is the validated WorkOS Connect `org_id` selected during OAuth authorization. The server does not accept tenant identifiers from email, domain, caller input, or JWT template fallbacks. A token without `org_id` remains valid only for the read-only diagnostics and cannot access mission tools. Synthetic mission fixtures must be recreated with the validated `org_id` before the MCP mission acceptance test.
+For RC112, `tenant_id` is primarily the signed `urn:concessioni-portuali:tenant_id` consent claim. The Standalone Connect completion route builds its selectable values server-side from the authenticated user's persisted tenant memberships. A signed WorkOS Connect `org_id` is accepted only as a fallback when no local tenant consent claim is present. The server never derives tenant identity from email, domain, or caller input. A token without either validated claim remains valid only for read-only diagnostics and cannot access mission tools.
 
 **Current state:** WorkOS OAuth/MCP diagnostics and the dedicated RC112 Neon database are live. The mission bridge is intentionally disabled. Do not copy or reuse RC111, V7 or Production database credentials or missions.
 

@@ -44,7 +44,7 @@ function requiredText(value: unknown, max = 256): string {
 function activeSubject(value: unknown): string { return requiredText(value, 256); }
 function activeTenant(value: unknown): string {
   const tenant = requiredText(value, 128);
-  if (!/^org_[a-zA-Z0-9]+$/.test(tenant)) throw new MissionError("INVALID_INPUT");
+  if (!/^[a-zA-Z0-9_-]+$/.test(tenant)) throw new MissionError("INVALID_INPUT");
   return tenant;
 }
 function publicMission(row: MissionRow) {

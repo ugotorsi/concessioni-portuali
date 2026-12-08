@@ -58,8 +58,8 @@ describe("mission ownership boundaries", () => {
       .rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("rejects tenant values outside the WorkOS organization namespace", async () => {
-    await expect(getMission("user_A", "tenant_A", "mission_case_a"))
+  it("rejects malformed tenant values before querying storage", async () => {
+    await expect(getMission("user_A", "tenant with spaces", "mission_case_a"))
       .rejects.toEqual(new MissionError("INVALID_INPUT"));
     expect(poolQuery).not.toHaveBeenCalled();
   });

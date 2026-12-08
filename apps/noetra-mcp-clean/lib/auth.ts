@@ -11,6 +11,7 @@ export type AuthPrincipal = {
 };
 
 const WORKOS_ORGANIZATION_ID = /^org_[a-zA-Z0-9]+$/;
+const LOCAL_TENANT_ID = /^[a-zA-Z0-9_-]+$/;
 
 function configuredUrl(value: string | undefined): URL | null {
   if (!value) return null;
@@ -36,10 +37,17 @@ export async function verifyAccessToken(
     if (typeof payload.sub !== "string" || !payload.sub) return null;
     if (payload.sub_profile === "ai_agent") return null;
     if (typeof payload.sid !== "string" || !payload.sid) return null;
+    const customTenant = payload["urn:concessioni-portuali:tenant_id"];
     const orgId = payload.org_id;
-    const tenant = typeof orgId === "string" && WORKOS_ORGANIZATION_ID.test(orgId) && orgId.length <= 128
-      ? orgId
-      : null;
+    const tenant = typeof customTenant === "string"
+      && LOCAL_TENANT_ID.test(customTenant)
+      && customTenant.length <= 128
+      ? customTenant
+      : typeof orgId === "string"
+        && WORKOS_ORGANIZATION_ID.test(orgId)
+        && orgId.length <= 128
+        ? orgId
+        : null;
     return { subject: payload.sub, tenant };
   } catch { return null; }
 }
