@@ -23,7 +23,8 @@ export async function principal(request: Request) {
     // This server is diagnostic-only: verified issuer, audience, signature, expiration
     // and a non-empty OAuth subject suffice. No case/tenant data is accessible.
     if (typeof payload.sub !== "string" || !payload.sub) return null;
-    return { subject: payload.sub };
+    const tenant = payload["urn:concessioni-portuali:tenant_id"];
+    return { subject: payload.sub, tenant: typeof tenant === "string" && tenant.length > 0 && tenant.length <= 128 ? tenant : null };
   } catch { return null; }
 }
 export function challenge(request: Request) {
